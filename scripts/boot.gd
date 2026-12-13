@@ -8,12 +8,12 @@ extends Control
 ## instalar una APK nueva, y eso lo indica "apk_version" en latest.json.
 ## Sin internet, se juega con lo que ya hay.
 
-const URL_RAW := "https://raw.githubusercontent.com/IDellamea/JuegosMagicos-releases/main/latest.json"
+const URL_RAW := "https://raw.githubusercontent.com/IDellamea/JuegosMagicos/main/releases/latest.json"
 ## La API de GitHub no tiene la demora de caché de raw.githubusercontent.
-const URL_API := "https://api.github.com/repos/IDellamea/JuegosMagicos-releases/contents/latest.json?ref=main"
+const URL_API := "https://api.github.com/repos/IDellamea/JuegosMagicos/contents/releases/latest.json?ref=main"
 const ESCENA_JUEGO := "res://scenes/main.tscn"
 ## Versión de la base de la app (subirla solo cuando haga falta una APK nueva).
-const APK_VERSION := "1.0.0"
+const APK_VERSION := "1.0.1"
 
 const DIR := "user://actualizacion"
 const PCK := DIR + "/contenido.pck"
@@ -23,6 +23,9 @@ var _label: Label
 var _bar: ProgressBar
 var _botones: HBoxContainer
 var _http: HTTPRequest
+var _logo: TextureRect
+var _brillos: Control
+var _t := 0.0
 
 
 func _ready() -> void:
@@ -33,7 +36,7 @@ func _ready() -> void:
 func _armar_pantalla() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var fondo := ColorRect.new()
-	fondo.color = Color(0.36, 0.24, 0.72)
+	fondo.color = Color("#0b091f")
 	fondo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(fondo)
 	var centro := CenterContainer.new()
@@ -43,11 +46,13 @@ func _armar_pantalla() -> void:
 	caja.custom_minimum_size = Vector2(560, 0)
 	caja.add_theme_constant_override("separation", 24)
 	centro.add_child(caja)
-	var titulo := Label.new()
-	titulo.text = "Juegos Mágicos"
-	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titulo.add_theme_font_size_override("font_size", 64)
-	caja.add_child(titulo)
+	_logo = TextureRect.new()
+	_logo.texture = load("res://imagenes/logo.png")
+	_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_logo.custom_minimum_size = Vector2(560, 560)
+	_logo.pivot_offset = Vector2(280, 280)
+	caja.add_child(_logo)
 	_label = Label.new()
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -61,6 +66,12 @@ func _armar_pantalla() -> void:
 	_botones.alignment = BoxContainer.ALIGNMENT_CENTER
 	_botones.add_theme_constant_override("separation", 20)
 	caja.add_child(_botones)
+	# estrellitas que titilan alrededor del logo (se dibujan encima de todo)
+	_brillos = Control.new()
+	_brillos.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_brillos.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_brillos.draw.connect(_dibujar_brillos)
+	add_child(_brillos)
 
 
 func _decir(t: String) -> void:
@@ -87,6 +98,9 @@ func _correr() -> void:
 					instalada = ultima
 	if instalada != "":
 		_cargar(instalada)
+	# que el logo se vea al menos un momento
+	while _t < 1.5 and not OS.has_feature("editor"):
+		await get_tree().process_frame
 	get_tree().change_scene_to_file(ESCENA_JUEGO)
 
 
@@ -171,7 +185,13 @@ func _cargar(version: String) -> void:
 		_borrar_descarga()
 
 
-func _process(_d: float) -> void:
+func _process(d: float) -> void:
+	_t += d
+	# el logo flota y "respira"
+	_logo.scale = Vector2.ONE * (1.0 + 0.025 * sin(_t * 2.2))
+	_logo.rotation = 0.02 * sin(_t * 1.3)
+	_logo.modulate = Color(1, 1, 1, minf(1.0, _t * 2.5))
+	_brillos.queue_redraw()
 	if _http and _http.get_body_size() > 0:
 		_bar.value = 100.0 * _http.get_downloaded_bytes() / _http.get_body_size()
 
@@ -193,6 +213,22 @@ func _pedir_apk(remoto: Dictionary) -> void:
 	_botones.add_child(no)
 	si.pressed.connect(func(): OS.shell_open(url))
 	await no.pressed
+
+
+func _dibujar_brillos() -> void:
+	var tam := _brillos.size
+	var c := _logo.get_global_rect().get_center()
+	for k in 14:
+		var ang := k * 2.399 + _t * 0.15
+		var dist := 240.0 + 60.0 * sin(k * 1.7)
+		var p := c + Vector2(cos(ang), sin(ang)) * dist
+		if p.x < 0 or p.x > tam.x:
+			continue
+		var brillo := 0.5 + 0.5 * sin(_t * 3.0 + k * 1.3)
+		var r := (5.0 + (k % 3) * 3.0) * (0.6 + 0.6 * brillo)
+		var col := Color("#facc15") if k % 2 == 0 else Color("#a5f3fc")
+		col.a = brillo
+		_brillos.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r * 2), p + Vector2(r * 0.4, -r * 0.4), p + Vector2(r * 2, 0), p + Vector2(r * 0.4, r * 0.4), p + Vector2(0, r * 2), p + Vector2(-r * 0.4, r * 0.4), p + Vector2(-r * 2, 0), p + Vector2(-r * 0.4, -r * 0.4)]), col)
 
 
 ## "1.10.0" > "1.9.3"

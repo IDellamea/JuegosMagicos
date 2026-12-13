@@ -9,6 +9,12 @@ var font: Font
 var S := Vector2(720, 1280)
 var t_global := 0.0
 var progreso := ConfigFile.new()
+var _saliendo := false           # ya se pidió volver al selector (evita cambios de escena dobles)
+var _t_salir := -10.0            # momento del último toque en la X (para dibujarla apretada)
+var _t_volver := -10.0           # momento del último toque en la flecha de volver
+var _ultimo_atras := -10000      # ms del último pedido de "atrás" (Android)
+const PULSO := 0.15              # segundos que el botón se ve apretado
+const DEBOUNCE_ATRAS := 300      # ms mínimos entre dos pedidos de "atrás"
 
 
 func _ready() -> void:
@@ -27,6 +33,11 @@ func _process(delta: float) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		# Android puede mandar dos "atrás" seguidos: solo se toma el primero
+		var ahora := Time.get_ticks_msec()
+		if ahora - _ultimo_atras < DEBOUNCE_ATRAS:
+			return
+		_ultimo_atras = ahora
 		atras()
 
 
@@ -36,7 +47,40 @@ func atras() -> void:
 
 
 func ir_al_selector() -> void:
+	# si ya se está saliendo, un segundo toque no debe cambiar de escena otra vez
+	if _saliendo:
+		return
+	_saliendo = true
 	get_tree().change_scene_to_file.call_deferred(SELECTOR)
+
+
+## Franja superior segura: debajo de la cámara o de la barra de estado, en unidades del viewport.
+func margen_arriba() -> float:
+	var safe := DisplayServer.get_display_safe_area()
+	var win := DisplayServer.window_get_size()
+	if win.y > 0:
+		return maxf(28.0, safe.position.y * S.y / win.y + 20.0)
+	return 28.0
+
+
+## True si el toque cae en la X (con margen extra para que sea fácil acertarle).
+func toca_salir(p: Vector2) -> bool:
+	if rect_salir().grow(30).has_point(p):
+		_t_salir = t_global
+		return true
+	return false
+
+
+## True si el toque cae en la flecha de volver (con margen extra).
+func toca_volver(p: Vector2) -> bool:
+	if rect_volver().grow(30).has_point(p):
+		_t_volver = t_global
+		return true
+	return false
+
+
+func _pulsado(momento: float) -> bool:
+	return t_global - momento < PULSO
 
 
 func guardar() -> void:
@@ -108,28 +152,38 @@ func fondo(arriba: Color, abajo: Color) -> void:
 
 
 func rect_salir() -> Rect2:
-	return Rect2(S.x - 96, 18, 78, 78)
+	return Rect2(S.x - 112, margen_arriba(), 96, 96)
 
 
+## X para salir al selector. Apretada: más oscura y 4 px más abajo durante PULSO.
 func dibujar_salir(col := Color(0, 0, 0, 0.55)) -> void:
 	var b := rect_salir()
-	caja(b, Color(col.r, col.g, col.b, 0.15), 39)
+	var relleno := Color(col.r, col.g, col.b, 0.28)
+	if _pulsado(_t_salir):
+		b.position += Vector2(0, 4)
+		relleno = Color(0, 0, 0, 0.4)
+	caja(b, relleno, 39)
 	var c := b.get_center()
-	draw_line(c + Vector2(-16, -16), c + Vector2(16, 16), col, 6, true)
-	draw_line(c + Vector2(16, -16), c + Vector2(-16, 16), col, 6, true)
+	draw_line(c + Vector2(-16, -16), c + Vector2(16, 16), col, 9, true)
+	draw_line(c + Vector2(16, -16), c + Vector2(-16, 16), col, 9, true)
 
 
 ## Flecha para volver (arriba a la izquierda) en los menús.
 func rect_volver() -> Rect2:
-	return Rect2(18, 18, 78, 78)
+	return Rect2(16, margen_arriba(), 96, 96)
 
 
+## Apretada: más oscura y 4 px más abajo durante PULSO.
 func dibujar_volver(col := Color.WHITE) -> void:
 	var b := rect_volver()
-	caja(b, Color(col.r, col.g, col.b, 0.2), 39)
+	var relleno := Color(col.r, col.g, col.b, 0.3)
+	if _pulsado(_t_volver):
+		b.position += Vector2(0, 4)
+		relleno = Color(0, 0, 0, 0.4)
+	caja(b, relleno, 39)
 	var c := b.get_center()
-	draw_line(c + Vector2(14, -18), c + Vector2(-8, 0), col, 7, true)
-	draw_line(c + Vector2(-8, 0), c + Vector2(14, 18), col, 7, true)
+	draw_line(c + Vector2(14, -18), c + Vector2(-8, 0), col, 9, true)
+	draw_line(c + Vector2(-8, 0), c + Vector2(14, 18), col, 9, true)
 
 
 ## Ventana de resultado: título, estrellas, número grande y dos botones.

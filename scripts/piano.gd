@@ -110,6 +110,16 @@ func ancho_carril() -> float:
 	return S.x / CARRILES
 
 
+## Corrimiento extra arriba (por la X y la zona segura del teléfono).
+func extra_arriba() -> float:
+	return margen_arriba() - 18.0
+
+
+## Alto de la franja blanca de arriba (vidas, puntos y estrellas).
+func alto_franja() -> float:
+	return 176.0 + extra_arriba()
+
+
 func _process(delta: float) -> void:
 	super(delta)
 	for lista in [flashes, anillos, avisos]:
@@ -161,6 +171,9 @@ func tocar_en(p: Vector2) -> void:
 		if p.y >= y - th * 0.2 and p.y <= y + th * 1.2:
 			acertar(i)
 			return
+	# toque en la franja de arriba (vidas, puntos) o cerca de la X: no cuenta como error
+	if p.y < alto_franja() or rect_salir().grow(30).has_point(p):
+		return
 	# toque en blanco: se marca en rojo la celda tocada
 	var desfase := fposmod(scroll, th)
 	var celda_y := floorf((p.y - desfase) / th) * th + desfase
@@ -201,7 +214,7 @@ func _input(ev: InputEvent) -> void:
 		var p: Vector2 = ev.position
 		match estado:
 			Estado.MENU:
-				if ev.pressed and rect_volver().has_point(p):
+				if ev.pressed and toca_volver(p):
 					ir_al_selector()
 				elif ev.pressed:
 					menu_toque = p
@@ -213,7 +226,7 @@ func _input(ev: InputEvent) -> void:
 						_menu_click(p)
 			Estado.LISTO, Estado.JUGANDO:
 				if ev.pressed:
-					if _boton_salir().has_point(p):
+					if toca_salir(p):
 						estado = Estado.MENU
 					elif estado == Estado.LISTO:
 						var f := fila(0)
@@ -243,12 +256,12 @@ const CARTA_SEP := 20.0
 
 
 func _menu_scroll_max() -> float:
-	var total := MENU_ARRIBA + Canciones.LISTA.size() * (CARTA_ALTO + CARTA_SEP) + 60
+	var total := MENU_ARRIBA + extra_arriba() + Canciones.LISTA.size() * (CARTA_ALTO + CARTA_SEP) + 60
 	return maxf(0.0, total - S.y)
 
 
 func _carta(i: int) -> Rect2:
-	return Rect2(36, MENU_ARRIBA + i * (CARTA_ALTO + CARTA_SEP) - menu_scroll, S.x - 72, CARTA_ALTO)
+	return Rect2(36, MENU_ARRIBA + extra_arriba() + i * (CARTA_ALTO + CARTA_SEP) - menu_scroll, S.x - 72, CARTA_ALTO)
 
 
 func _menu_click(p: Vector2) -> void:
@@ -327,7 +340,7 @@ func _dibujar_menu() -> void:
 		draw_circle(Vector2(x, y), 14, cn)
 		draw_line(Vector2(x + 12, y), Vector2(x + 12, y - 46), cn, 5)
 		draw_line(Vector2(x + 12, y - 46), Vector2(x + 30, y - 32), cn, 5)
-	var titulo_y := 130.0 - menu_scroll
+	var titulo_y := 130.0 + extra_arriba() - menu_scroll
 	draw_string(font, Vector2(3, titulo_y + 4), "Teclas Mágicas", HORIZONTAL_ALIGNMENT_CENTER, S.x, 72, Color(0, 0, 0, 0.25))
 	draw_string(font, Vector2(0, titulo_y), "Teclas Mágicas", HORIZONTAL_ALIGNMENT_CENTER, S.x, 72, Color.WHITE)
 	_texto_centro("Elegí una canción", titulo_y + 60, 32, Color(1, 1, 1, 0.85))
@@ -351,10 +364,6 @@ func _dibujar_menu() -> void:
 			_estrella(centro, 19, Color("#facc15") if k < est else Color("#e5e5ee"))
 	dibujar_volver()
 	_texto("v" + str(ProjectSettings.get_setting("application/config/version", "")), Vector2(16, S.y - 16), 20, Color(1, 1, 1, 0.5))
-
-
-func _boton_salir() -> Rect2:
-	return Rect2(S.x - 96, 18, 78, 78)
 
 
 func _dibujar_juego() -> void:
@@ -398,8 +407,8 @@ func _dibujar_juego() -> void:
 		draw_arc(e.pos, 30 + 90 * a, 0, TAU, 40, Color(tinte.r, tinte.g, tinte.b, 1.0 - a), 8 * (1.0 - a) + 1, true)
 
 	# franja de arriba para que se lean las vidas y los puntos
-	draw_rect(Rect2(0, 0, S.x, 176), Color(1, 1, 1, 0.72))
-	draw_rect(Rect2(0, 176, S.x, 3), Color(0, 0, 0, 0.06))
+	draw_rect(Rect2(0, 0, S.x, alto_franja()), Color(1, 1, 1, 0.72))
+	draw_rect(Rect2(0, alto_franja(), S.x, 3), Color(0, 0, 0, 0.06))
 
 	# barra de progreso de la canción
 	var progreso_vuelta := float(aciertos % notas.size()) / notas.size() if estrellas < 3 else 1.0
@@ -408,17 +417,13 @@ func _dibujar_juego() -> void:
 
 	# vidas
 	for k in VIDAS:
-		_corazon(Vector2(46 + k * 58, 60), 46, Color("#ef4444") if k < vidas else Color(0, 0, 0, 0.18))
+		_corazon(Vector2(46 + k * 58, 60 + extra_arriba()), 46, Color("#ef4444") if k < vidas else Color(0, 0, 0, 0.18))
 	# puntos y estrellas
-	_texto_centro(str(aciertos), 110, 84, Color("#ef4444") if congelado > 0 and estado == Estado.JUGANDO else tinte.darkened(0.25), false)
+	_texto_centro(str(aciertos), 110 + extra_arriba(), 84, Color("#ef4444") if congelado > 0 and estado == Estado.JUGANDO else tinte.darkened(0.25), false)
 	for k in 3:
-		_estrella(Vector2(S.x / 2 - 44 + k * 44, 150), 18, Color("#facc15") if k < estrellas else Color(0, 0, 0, 0.15))
-	# botón salir (X)
-	var b := _boton_salir()
-	_caja(b, Color(0, 0, 0, 0.12), 39)
-	var c := b.get_center()
-	draw_line(c + Vector2(-16, -16), c + Vector2(16, 16), Color(0, 0, 0, 0.55), 6, true)
-	draw_line(c + Vector2(16, -16), c + Vector2(-16, 16), Color(0, 0, 0, 0.55), 6, true)
+		_estrella(Vector2(S.x / 2 - 44 + k * 44, 150 + extra_arriba()), 18, Color("#facc15") if k < estrellas else Color(0, 0, 0, 0.15))
+	# botón salir (X), el de la base
+	dibujar_salir()
 
 	# avisos ("¡Estrella!")
 	for e in avisos:

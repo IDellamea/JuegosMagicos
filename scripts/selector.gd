@@ -8,6 +8,8 @@ const JUEGOS := [
 	{"id": "memoria", "nombre": "Memoria", "sub": "Encontrá las parejas", "escena": "res://scenes/memoria.tscn", "color": Color("#10b981")},
 ]
 
+const LOGO := preload("res://imagenes/logo.png")
+
 var _tocado := -1
 
 
@@ -15,8 +17,13 @@ func atras() -> void:
 	get_tree().quit()
 
 
+## Tamaño del logo: grande, pero dejando lugar para las tarjetas.
+func _tam_logo() -> float:
+	return clampf(S.y - 3 * 200.0 - 60 - 120 - margen_arriba(), 220.0, minf(S.x * 0.62, 420.0))
+
+
 func _carta(i: int) -> Rect2:
-	var arriba := 250.0
+	var arriba := margen_arriba() + _tam_logo() + 6.0
 	var alto := minf(260.0, (S.y - arriba - 60 - 30 * (JUEGOS.size() - 1)) / JUEGOS.size())
 	return Rect2(36, arriba + i * (alto + 30), S.x - 72, alto)
 
@@ -35,13 +42,23 @@ func _input(ev: InputEvent) -> void:
 
 
 func _draw() -> void:
-	fondo(Color("#4f46e5"), Color("#db2777"))
-	for k in 12:
-		var x := fposmod(k * 131.0 + t_global * 10.0 * (1 + k % 3), S.x + 80) - 40
-		var y := fposmod(k * 211.0 - t_global * 25.0 * (1 + k % 2), S.y + 100) - 50
-		estrella(Vector2(x, y), 10 + (k % 3) * 6, Color(1, 1, 1, 0.13))
-	texto_centro("Juegos Mágicos", 140, 76, Color.WHITE, true)
-	texto_centro("¿A qué jugamos?", 200, 34, Color(1, 1, 1, 0.85))
+	fondo(Color("#0b091f"), Color("#2e1065"))
+	# estrellitas que titilan
+	for k in 22:
+		var x := fposmod(k * 131.0 + t_global * 6.0 * (1 + k % 3), S.x + 40) - 20
+		var y := fposmod(k * 211.0 + t_global * 9.0 * (1 + k % 2), S.y + 40) - 20
+		var brillo := 0.5 + 0.5 * sin(t_global * 2.5 + k * 1.7)
+		var col := Color("#facc15") if k % 3 == 0 else Color("#a5f3fc")
+		col.a = 0.15 + 0.45 * brillo
+		estrella(Vector2(x, y), 4 + (k % 3) * 3 + 2 * brillo, col)
+	# logo flotando
+	var lado := _tam_logo()
+	var flota := 8.0 * sin(t_global * 1.8)
+	var escala := 1.0 + 0.02 * sin(t_global * 2.6)
+	var centro := Vector2(S.x / 2, margen_arriba() + lado / 2 - 6 + flota)
+	var tam := Vector2(lado, lado) * escala
+	draw_circle(centro, lado * 0.36, Color(0.55, 0.36, 0.96, 0.10 + 0.05 * sin(t_global * 2.0)))
+	draw_texture_rect(LOGO, Rect2(centro - tam / 2, tam), false)
 	for i in JUEGOS.size():
 		var j: Dictionary = JUEGOS[i]
 		var r := _carta(i)

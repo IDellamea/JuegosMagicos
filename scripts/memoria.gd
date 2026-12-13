@@ -154,10 +154,15 @@ func terminar() -> void:
 
 # ------------------------------------------------------------------ pantalla
 
+## Corrimiento extra arriba (por la X y la zona segura del teléfono).
+func extra_arriba() -> float:
+	return margen_arriba() - 18.0
+
+
 func rect_carta(i: int) -> Rect2:
 	var cols: int = TAMANOS[tamano][0]
 	var filas: int = TAMANOS[tamano][1]
-	var arriba := 190.0
+	var arriba := 190.0 + extra_arriba()
 	var sep := 16.0
 	var w := (S.x - 48 - sep * (cols - 1)) / cols
 	var h := (S.y - arriba - 40 - sep * (filas - 1)) / filas
@@ -170,12 +175,12 @@ func rect_carta(i: int) -> Rect2:
 
 func rect_opcion(fila: int, k: int) -> Rect2:
 	var w := (S.x - 48 - 2 * 20) / 3
-	var y := 380.0 if fila == 0 else 640.0
+	var y := (380.0 if fila == 0 else 640.0) + extra_arriba()
 	return Rect2(24 + k * (w + 20), y, w, 150)
 
 
 func rect_jugar() -> Rect2:
-	return Rect2(S.x / 2 - 220, 900, 440, 150)
+	return Rect2(S.x / 2 - 220, 900 + extra_arriba(), 440, 150)
 
 
 func _input(ev: InputEvent) -> void:
@@ -184,7 +189,7 @@ func _input(ev: InputEvent) -> void:
 	var p: Vector2 = ev.position
 	match estado:
 		Estado.ELEGIR:
-			if rect_volver().has_point(p):
+			if toca_volver(p):
 				ir_al_selector()
 			for k in 3:
 				if rect_opcion(0, k).has_point(p):
@@ -194,7 +199,7 @@ func _input(ev: InputEvent) -> void:
 			if rect_jugar().has_point(p):
 				empezar()
 		Estado.JUGANDO:
-			if rect_salir().has_point(p):
+			if toca_salir(p):
 				estado = Estado.ELEGIR
 				return
 			for i in cartas.size():
@@ -213,8 +218,8 @@ func _draw() -> void:
 	if estado == Estado.ELEGIR:
 		_dibujar_elegir()
 		return
-	texto("Memoria", Vector2(28, 82), 54, Color.WHITE)
-	texto("Parejas: %d de %d    Intentos: %d" % [hechas(), parejas, intentos], Vector2(28, 150), 30, Color(1, 1, 1, 0.85))
+	texto("Memoria", Vector2(28, 82 + extra_arriba()), 54, Color.WHITE)
+	texto("Parejas: %d de %d    Intentos: %d" % [hechas(), parejas, intentos], Vector2(28, 150 + extra_arriba()), 30, Color(1, 1, 1, 0.85))
 	dibujar_salir(Color.WHITE)
 	for i in cartas.size():
 		_dibujar_carta(i)
@@ -232,9 +237,9 @@ func _draw() -> void:
 
 func _dibujar_elegir() -> void:
 	dibujar_volver()
-	texto_centro("Memoria", 170, 76, Color.WHITE, true)
-	texto_centro("¿Con qué jugamos?", 340, 36, Color.WHITE)
-	texto_centro("¿Cuántas cartas?", 600, 36, Color.WHITE)
+	texto_centro("Memoria", 170 + extra_arriba(), 76, Color.WHITE, true)
+	texto_centro("¿Con qué jugamos?", 340 + extra_arriba(), 36, Color.WHITE)
+	texto_centro("¿Cuántas cartas?", 600 + extra_arriba(), 36, Color.WHITE)
 	var nombres_t := ["12", "16", "20"]
 	for k in 3:
 		for fila in 2:

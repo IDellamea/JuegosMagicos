@@ -5,15 +5,15 @@ Uso:
   python herramientas/publicar.py --apk    -> además arma la APK (la primera vez, o si cambió boot.gd/Godot)
 
 Antes de publicar: subir config/version en project.godot (ej. 1.0.0 -> 1.0.1).
-Después: entrar a F:/JuegosMagicos-releases y hacer git add/commit/push.
+Después: git add/commit/push en este mismo repo (las descargas quedan en releases/).
 """
 import hashlib, json, os, re, shutil, subprocess, sys
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 GODOT = r"F:\Godot\Godot_v4.7.2-stable_win64_console.exe"
-DESTINO = r"F:\JuegosMagicos-releases"
+DESTINO = os.path.join(RAIZ, "releases")
 FIRMA = r"F:\teclas-firma"
-URL = "https://raw.githubusercontent.com/IDellamea/JuegosMagicos-releases/main/"
+URL = "https://raw.githubusercontent.com/IDellamea/JuegosMagicos/main/releases/"
 
 
 def leer(p):
@@ -71,4 +71,4 @@ latest.setdefault("apk_version", apk_version)
 latest.setdefault("apk_url", URL + "JuegosMagicos.apk")
 json.dump(latest, open(latest_p, "w"), indent=2)
 print(json.dumps(latest, indent=2))
-print("\nListo. Falta subirlo: cd F:/JuegosMagicos-releases && git add . && git commit -m \"Juegos Mágicos " + version + "\" && git push")
+print("\nListo. Falta subirlo: git add . && git commit -m \"Juegos Mágicos " + version + "\" && git push")

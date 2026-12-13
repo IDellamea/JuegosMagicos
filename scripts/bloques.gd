@@ -233,13 +233,18 @@ func _accion(b: int) -> void:
 
 # ------------------------------------------------------------------ pantalla
 
+## Corrimiento extra arriba (por la X y la zona segura del teléfono).
+func extra_arriba() -> float:
+	return margen_arriba() - 18.0
+
+
 func celda() -> float:
-	return floorf(minf((S.x - 72 - 190) / ANCHO, (S.y - 130 - 250) / ALTO))
+	return floorf(minf((S.x - 72 - 190) / ANCHO, (S.y - 130 - 250 - extra_arriba()) / ALTO))
 
 
 func rect_tablero() -> Rect2:
 	var c := celda()
-	return Rect2(24, 126, c * ANCHO, c * ALTO)
+	return Rect2(24, 126 + extra_arriba(), c * ANCHO, c * ALTO)
 
 
 func rect_boton(b: int) -> Rect2:
@@ -260,7 +265,7 @@ func _input(ev: InputEvent) -> void:
 				ir_al_selector()
 		return
 	if ev.pressed:
-		if rect_salir().has_point(p):
+		if toca_salir(p):
 			ir_al_selector()
 			return
 		for b in 4:
@@ -287,7 +292,7 @@ func _cuadrito(r: Rect2, col: Color) -> void:
 
 func _draw() -> void:
 	fondo(Color("#1e1b4b"), Color("#7c2d12"))
-	texto("Bloques", Vector2(28, 82), 54, Color.WHITE)
+	texto("Bloques", Vector2(28, 82 + extra_arriba()), 54, Color.WHITE)
 	dibujar_salir(Color.WHITE)
 	var tr := rect_tablero()
 	var c := celda()
